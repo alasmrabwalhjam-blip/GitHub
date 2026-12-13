@@ -6,6 +6,8 @@ workflows:
     environment:
       flutter: stable
     scripts:
+      - name: Generate Flutter Android project
+        script: flutter create --platforms=android --project-name abdulkhaliq_music .
       - name: Get Flutter packages
         script: flutter pub get
       - name: Build Android APK
