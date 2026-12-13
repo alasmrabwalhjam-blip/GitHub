@@ -9,6 +9,12 @@ const supabaseUrl = 'https://ohyormdjtxgmwmflmadz.supabase.co';
 const supabasePublishableKey =
     'sb_publishable_NrjtyigX7JtljW2xHyTTng_wj8SGMON';
 
+const artistImage =
+    'https://raw.githubusercontent.com/alasmrabwalhjam-blip/GitHub/main/artist.jpg';
+
+const logoImage =
+    'https://raw.githubusercontent.com/alasmrabwalhjam-blip/GitHub/main/logo.jpg';
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
@@ -69,6 +75,14 @@ class _HomePageState extends State<HomePage> {
     super.dispose();
   }
 
+  void showMessage(String message) {
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
   Future<void> loadSongs() async {
     try {
       final data = await supabase
@@ -84,16 +98,10 @@ class _HomePageState extends State<HomePage> {
       });
     } catch (e) {
       if (!mounted) return;
+
       setState(() => loading = false);
       showMessage('تعذر تحميل الأغاني: $e');
     }
-  }
-
-  void showMessage(String message) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
   }
 
   Future<void> loginAdmin() async {
@@ -102,25 +110,32 @@ class _HomePageState extends State<HomePage> {
 
     final result = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('دخول المدير'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               controller: emailController,
-              decoration: const InputDecoration(labelText: 'البريد الإلكتروني'),
+              keyboardType: TextInputType.emailAddress,
+              decoration: const InputDecoration(
+                labelText: 'البريد الإلكتروني',
+                prefixIcon: Icon(Icons.email),
+              ),
             ),
             TextField(
               controller: passwordController,
               obscureText: true,
-              decoration: const InputDecoration(labelText: 'كلمة المرور'),
+              decoration: const InputDecoration(
+                labelText: 'كلمة المرور',
+                prefixIcon: Icon(Icons.lock),
+              ),
             ),
           ],
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context, false),
+            onPressed: () => Navigator.pop(dialogContext, false),
             child: const Text('إلغاء'),
           ),
           ElevatedButton(
@@ -133,24 +148,30 @@ class _HomePageState extends State<HomePage> {
 
                 final user = supabase.auth.currentUser;
 
+                if (user == null) {
+                  showMessage('لم يتم العثور على حساب المستخدم');
+                  return;
+                }
+
                 final profile = await supabase
                     .from('profiles')
                     .select('role')
-                    .eq('id', user!.id)
+                    .eq('id', user.id)
                     .maybeSingle();
 
                 if (profile?['role'] == 'admin') {
-                  if (context.mounted) {
-                    Navigator.pop(context, true);
-                  } } catch (e) {
-  showMessage('سبب رفض تسجيل الدخول: $e');
-                }
+                  if (dialogContext.mounted) {
+                    Navigator.pop(dialogContext, true);
+                  }
                 } else {
                   await supabase.auth.signOut();
-                  
+                  showMessage(
+                    'تم تسجيل الدخول، لكن الحساب ليس مديراً. '
+                    'تحقق من صلاحية admin في جدول profiles.',
+                  );
                 }
               } catch (e) {
-                showMessage('تعذر تسجيل الدخول. تحقق من البيانات.');
+                showMessage('سبب رفض تسجيل الدخول: $e');
               }
             },
             child: const Text('دخول'),
@@ -159,9 +180,12 @@ class _HomePageState extends State<HomePage> {
       ),
     );
 
+    emailController.dispose();
+    passwordController.dispose();
+
     if (result == true && mounted) {
       setState(() => isAdmin = true);
-      showMessage('تم تسجيل دخول المدير');
+      showMessage('تم تسجيل دخول المدير بنجاح');
     }
   }
 
@@ -169,11 +193,12 @@ class _HomePageState extends State<HomePage> {
     final titleController = TextEditingController();
     final artistController =
         TextEditingController(text: 'عبد الخالق الحويدري');
+
     String selectedCategory = 'جديد';
 
     final result = await showDialog<bool>(
       context: context,
-      builder: (context) => StatefulBuilder(
+      builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           title: const Text('إضافة أغنية'),
           content: SingleChildScrollView(
@@ -206,7 +231,9 @@ class _HomePageState extends State<HomePage> {
                       .toList(),
                   onChanged: (value) {
                     if (value != null) {
-                      setDialogState(() => selectedCategory = value);
+                      setDialogState(() {
+                        selectedCategory = value;
+                      });
                     }
                   },
                 ),
@@ -215,11 +242,11 @@ class _HomePageState extends State<HomePage> {
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context, false),
+              onPressed: () => Navigator.pop(dialogContext, false),
               child: const Text('إلغاء'),
             ),
             ElevatedButton(
-              onPressed: () => Navigator.pop(context, true),
+              onPressed: () => Navigator.pop(dialogContext, true),
               child: const Text('اختيار ملف MP3'),
             ),
           ],
@@ -227,10 +254,16 @@ class _HomePageState extends State<HomePage> {
       ),
     );
 
-    if (result != true) return;
+    if (result != true) {
+      titleController.dispose();
+      artistController.dispose();
+      return;
+    }
 
     if (titleController.text.trim().isEmpty) {
       showMessage('اكتب اسم الأغنية أولاً');
+      titleController.dispose();
+      artistController.dispose();
       return;
     }
 
@@ -239,9 +272,12 @@ class _HomePageState extends State<HomePage> {
         type: FileType.audio,
       );
 
-      if (picked == null || picked.files.single.path == null) return;
+      if (picked == null || picked.files.single.path == null) {
+        return;
+      }
 
       final file = File(picked.files.single.path!);
+
       final fileName =
           '${DateTime.now().millisecondsSinceEpoch}_${picked.files.single.name}';
 
@@ -258,22 +294,25 @@ class _HomePageState extends State<HomePage> {
       await loadSongs();
     } catch (e) {
       showMessage('حدث خطأ أثناء رفع الأغنية: $e');
+    } finally {
+      titleController.dispose();
+      artistController.dispose();
     }
   }
 
   Future<void> deleteSong(Map<String, dynamic> song) async {
     final confirm = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('حذف الأغنية'),
         content: Text('هل تريد حذف "${song['title']}"؟'),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context, false),
+            onPressed: () => Navigator.pop(dialogContext, false),
             child: const Text('إلغاء'),
           ),
           ElevatedButton(
-            onPressed: () => Navigator.pop(context, true),
+            onPressed: () => Navigator.pop(dialogContext, true),
             child: const Text('حذف'),
           ),
         ],
@@ -308,8 +347,49 @@ class _HomePageState extends State<HomePage> {
       await player.setUrl(url);
       await player.play();
     } catch (e) {
-      showMessage('تعذر تشغيل الأغنية');
+      showMessage('تعذر تشغيل الأغنية: $e');
     }
+  }
+
+  Widget artistPicture() {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(18),
+      child: Image.network(
+        artistImage,
+        width: 125,
+        height: 125,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) {
+          return Container(
+            width: 125,
+            height: 125,
+            color: Colors.white24,
+            child: const Icon(
+              Icons.person,
+              color: Colors.white,
+              size: 65,
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget appLogo() {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(50),
+      child: Image.network(
+        logoImage,
+        width: 42,
+        height: 42,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) {
+          return const CircleAvatar(
+            child: Icon(Icons.music_note),
+          );
+        },
+      ),
+    );
   }
 
   @override
@@ -320,6 +400,10 @@ class _HomePageState extends State<HomePage> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: Padding(
+          padding: const EdgeInsets.all(5),
+          child: appLogo(),
+        ),
         title: const Text(
           'أغاني عبد الخالق الحويدري',
           style: TextStyle(fontWeight: FontWeight.bold),
@@ -334,7 +418,9 @@ class _HomePageState extends State<HomePage> {
                     showMessage('تم تسجيل الخروج');
                   }
                 : loginAdmin,
-            icon: Icon(isAdmin ? Icons.logout : Icons.admin_panel_settings),
+            icon: Icon(
+              isAdmin ? Icons.logout : Icons.admin_panel_settings,
+            ),
           ),
         ],
       ),
@@ -350,16 +436,25 @@ class _HomePageState extends State<HomePage> {
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(20),
-            color: Colors.blue.shade700,
-            child: const Column(
+            decoration: BoxDecoration(
+              color: Colors.blue.shade700,
+              borderRadius: const BorderRadius.vertical(
+                bottom: Radius.circular(22),
+              ),
+            ),
+            child: Column(
               children: [
-                Icon(Icons.music_note, color: Colors.white, size: 55),
-                SizedBox(height: 8),
-                Text(
+                artistPicture(),
+                const SizedBox(height: 12),
+                const Text(
                   'مرحباً بكم في مكتبة الفنان',
-                  style: TextStyle(color: Colors.white, fontSize: 18),
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 18,
+                  ),
                 ),
-                Text(
+                const SizedBox(height: 5),
+                const Text(
                   'عبد الخالق الحويدري',
                   style: TextStyle(
                     color: Colors.white,
@@ -380,7 +475,9 @@ class _HomePageState extends State<HomePage> {
                   child: ChoiceChip(
                     label: Text(item),
                     selected: category == item,
-                    onSelected: (_) => setState(() => category = item),
+                    onSelected: (_) {
+                      setState(() => category = item);
+                    },
                   ),
                 );
               }).toList(),
@@ -404,12 +501,16 @@ class _HomePageState extends State<HomePage> {
                               vertical: 5,
                             ),
                             child: ListTile(
-                              leading: const CircleAvatar(
-                                child: Icon(Icons.music_note),
+                              leading: CircleAvatar(
+                                backgroundImage:
+                                    const NetworkImage(logoImage),
+                                onBackgroundImageError: (_, __) {},
+                                child: null,
                               ),
                               title: Text(song['title'] ?? ''),
                               subtitle: Text(
-                                '${song['artist'] ?? ''} • ${song['category'] ?? ''}',
+                                '${song['artist'] ?? ''} • '
+                                '${song['category'] ?? ''}',
                               ),
                               trailing: Row(
                                 mainAxisSize: MainAxisSize.min,
@@ -441,6 +542,7 @@ class _HomePageState extends State<HomePage> {
             stream: player.playerStateStream,
             builder: (context, snapshot) {
               final playing = snapshot.data?.playing ?? false;
+
               return Padding(
                 padding: const EdgeInsets.all(8),
                 child: Row(
@@ -459,7 +561,9 @@ class _HomePageState extends State<HomePage> {
                         }
                       },
                       icon: Icon(
-                        playing ? Icons.pause_circle : Icons.play_circle,
+                        playing
+                            ? Icons.pause_circle
+                            : Icons.play_circle,
                         size: 42,
                       ),
                     ),
