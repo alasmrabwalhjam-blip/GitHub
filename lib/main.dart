@@ -1,5 +1,6 @@
+
 import 'dart:io';
-import 'dart:io' show InternetAddress;
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
@@ -83,6 +84,25 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  Future<bool> checkSupabaseConnection() async {
+    try {
+      final addresses = await InternetAddress.lookup(
+        Uri.parse(supabaseUrl).host,
+      ).timeout(const Duration(seconds: 10));
+
+      if (addresses.isNotEmpty) {
+        debugPrint('DNS TEST SUCCESS: ${addresses.first.address}');
+        return true;
+      }
+
+      return false;
+    } catch (e) {
+      debugPrint('DNS TEST FAILED: $e');
+      showMessage('تعذر الوصول إلى خادم الاتصال. تحقق من الإنترنت وDNS.');
+      return false;
+    }
+  }
+
   Future<void> loadSongs() async {
     try {
       final data = await supabase
@@ -141,6 +161,10 @@ class _HomePageState extends State<HomePage> {
           ElevatedButton(
             onPressed: () async {
               try {
+                final connected = await checkSupabaseConnection();
+
+                if (!connected) return;
+
                 await supabase.auth.signInWithPassword(
                   email: emailController.text.trim(),
                   password: passwordController.text,
@@ -171,7 +195,7 @@ class _HomePageState extends State<HomePage> {
                   );
                 }
               } catch (e) {
-                showMessage('سبب رفض تسجيل الدخول: $e');
+                showMessage('تعذر تسجيل الدخول: $e');
               }
             },
             child: const Text('دخول'),
