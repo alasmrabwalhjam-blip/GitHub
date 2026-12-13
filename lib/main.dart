@@ -1,10 +1,10 @@
 import 'dart:io';
-
+import 'dart:io' show InternetAddress;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-
+debugPrint('Supabase URL: $supabaseUrl');
 const supabaseUrl = 'https://ohyormdjtxgmwmflmadz.supabase.co';
 const supabasePublishableKey =
     'sb_publishable_NrjtyigX7JtljW2xHyTTng_wj8SGMON';
