@@ -1,4 +1,3 @@
-
 workflows:
   android-workflow:
     name: Abdulkhaliq Music Android
@@ -8,10 +7,19 @@ workflows:
     scripts:
       - name: Generate Flutter Android project
         script: flutter create --platforms=android --project-name abdulkhaliq_music .
+      - name: Set Android compile SDK to 36
+        script: |
+          if [ -f android/app/build.gradle.kts ]; then
+            sed -i.bak 's/compileSdk = flutter.compileSdkVersion/compileSdk = 36/' android/app/build.gradle.kts
+          elif [ -f android/app/build.gradle ]; then
+            sed -i.bak 's/compileSdkVersion flutter.compileSdkVersion/compileSdkVersion 36/' android/app/build.gradle
+          else
+            echo "Android app Gradle file not found"
+            exit 1
+          fi
       - name: Get Flutter packages
         script: flutter pub get
       - name: Build Android APK
         script: flutter build apk --release
     artifacts:
       - build/app/outputs/flutter-apk/*.apk
-      
