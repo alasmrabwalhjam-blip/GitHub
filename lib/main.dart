@@ -142,10 +142,12 @@ class _HomePageState extends State<HomePage> {
                 if (profile?['role'] == 'admin') {
                   if (context.mounted) {
                     Navigator.pop(context, true);
-                  }
+                  } } catch (e) {
+  showMessage('سبب رفض تسجيل الدخول: $e');
+                }
                 } else {
                   await supabase.auth.signOut();
-                  showMessage('هذا الحساب ليس حساب مدير');
+                  
                 }
               } catch (e) {
                 showMessage('تعذر تسجيل الدخول. تحقق من البيانات.');
